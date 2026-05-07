@@ -1,0 +1,26 @@
+﻿{
+  "version": "0.1.0",
+  "releasedAt": "2026-05-07",
+  "minimumLauncherVersion": "0.1.0",
+  "unityVersion": "",
+  "downloads": {
+    "windows": {
+      "url": "https://github.com/TU_USUARIO/RearviewBuilds/releases/download/v0.1.0/Rearview-v0.1.0-windows.zip",
+      "fileName": "Rearview-v0.1.0-windows.zip",
+      "sizeBytes": 0,
+      "sha256": ""
+    },
+    "linux": {
+      "url": "",
+      "fileName": "Rearview-v0.1.0-linux.zip",
+      "sizeBytes": 0,
+      "sha256": ""
+    },
+    "mac": {
+      "url": "",
+      "fileName": "Rearview-v0.1.0-mac.zip",
+      "sizeBytes": 0,
+      "sha256": ""
+    }
+  }
+}

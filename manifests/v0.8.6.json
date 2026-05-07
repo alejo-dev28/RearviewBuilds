@@ -1,0 +1,26 @@
+﻿{
+    "version":  "0.8.6",
+    "releasedAt":  "2026-05-07",
+    "minimumLauncherVersion":  "0.1.0",
+    "unityVersion":  "",
+    "downloads":  {
+                      "windows":  {
+                                      "url":  "versions/v0.8.6/windows/Rearview-v0.8.6-windows.zip",
+                                      "fileName":  "Rearview-v0.8.6-windows.zip",
+                                      "sizeBytes":  739488214,
+                                      "sha256":  "6987da62d46938775c5142fa16a4c1019de6fd92d2366cfaad4dd8784e34333e"
+                                  },
+                      "linux":  {
+                                    "url":  "versions/v0.8.6/linux/Rearview-v0.8.6-linux.zip",
+                                    "fileName":  "Rearview-v0.8.6-linux.zip",
+                                    "sizeBytes":  0,
+                                    "sha256":  ""
+                                },
+                      "mac":  {
+                                  "url":  "versions/v0.8.6/mac/Rearview-v0.8.6-mac.zip",
+                                  "fileName":  "Rearview-v0.8.6-mac.zip",
+                                  "sizeBytes":  0,
+                                  "sha256":  ""
+                              }
+                  }
+}

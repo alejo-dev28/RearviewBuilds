@@ -57,7 +57,21 @@ Ese enlace empieza a funcionar despues de la primera publicacion completa. El la
 
 `play-rearview` distribuye el instalador del launcher. No necesita cambiar para cada version del juego. Su enlace actual apunta a `Crimson-dv/BytepunkClientRealesed`: revisalo cuando publiques el nuevo instalador.
 
-Las noticias del launcher siguen viniendo de `play-rearview/patch-notes.json`. Las notas de esta herramienta aparecen en GitHub Releases y en el manifiesto; no sustituyen automaticamente las noticias editoriales de la web.
+Las noticias del launcher y la pagina de Novedades salen de `play-rearview/changelog.json` (el feed `patch-notes.json` se genera a partir de el).
+
+### Registro de cambios automatico
+
+1. Mientras se trabaja en el juego, cada cambio visible para el jugador se anota en `../Rearview/CHANGELOG-pendiente.json` (tipo, grupo y texto en es/en/ja). Las reglas estan en `../Rearview/CLAUDE.md`.
+2. Si dejas vacias las notas al publicar, se generan a partir de ese registro.
+3. Cuando la build queda publicada, el publicador ejecuta `play-rearview/tools/add-release.js`: anade la version con su fecha a `changelog.json`, regenera `patch-notes.json`, hace commit y push en `play-rearview` y vacia el registro pendiente. GitHub Pages actualiza la web en 1-2 minutos y el launcher la muestra al abrirse.
+
+Necesita Node.js y que `Rearview` y `play-rearview` esten junto a esta carpeta (o pasar `-PendingChangelog` y `-WebsiteDirectory`). Si el registro esta vacio, la web no cambia. Si falla este paso, la build sigue publicada, el registro se conserva y el log indica el problema. Se puede repetir a mano:
+
+```powershell
+node ..\play-rearview\tools\add-release.js --pending ..\Rearview\CHANGELOG-pendiente.json --version 0.9.31 --clear
+```
+
+Despues haz commit y push de `changelog.json` y `patch-notes.json` en `play-rearview`. Usa `-SkipChangelog` para publicar sin tocar la web.
 
 ## Uso por terminal
 

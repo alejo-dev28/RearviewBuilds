@@ -9,9 +9,14 @@ param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\publisher-output'),
     [switch]$Publish,
     [switch]$NewBase,
+    [string]$PendingChangelog,
+    [string]$WebsiteDirectory,
+    [switch]$SkipChangelog,
     [scriptblock]$UploadAssetOverride
 )
 $ErrorActionPreference = 'Stop'
+if (-not $PendingChangelog) { $PendingChangelog = Join-Path $PSScriptRoot '..\..\Rearview\CHANGELOG-pendiente.json' }
+if (-not $WebsiteDirectory) { $WebsiteDirectory = Join-Path $PSScriptRoot '..\..\play-rearview' }
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'incremental.ps1')
 
@@ -157,6 +162,68 @@ function Show-PublicationNotification([string]$PublishedVersion) {
     } catch { Write-Host 'La publicacion termino, pero Windows no pudo mostrar la notificacion.' }
 }
 
+# Registro de cambios: ../Rearview/CHANGELOG-pendiente.json se convierte en la nueva version
+# de la pagina de Novedades y del feed del launcher (play-rearview/tools/add-release.js).
+function Invoke-Tool([string]$File, [string[]]$Arguments) {
+    $oldPreference = $ErrorActionPreference
+    $oldEncoding = [Console]::OutputEncoding
+    $ErrorActionPreference = 'Continue'
+    try {
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+        $lines = @(& $File @Arguments 2>&1 | ForEach-Object { "$_" })
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $oldPreference; [Console]::OutputEncoding = $oldEncoding }
+    return [pscustomobject]@{ Code = $code; Output = ($lines -join "`n") }
+}
+
+function Get-ChangelogTool {
+    if ($SkipChangelog -or -not (Test-Path -LiteralPath $PendingChangelog -PathType Leaf)) { return $null }
+    $node = Get-Command node.exe -ErrorAction SilentlyContinue
+    $script = Join-Path $WebsiteDirectory 'tools\add-release.js'
+    if (-not $node -or -not (Test-Path -LiteralPath $script -PathType Leaf)) { return $null }
+    return [pscustomobject]@{ Node = $node.Source; Script = (Resolve-Path -LiteralPath $script).Path; Site = (Resolve-Path -LiteralPath $WebsiteDirectory).Path; Pending = (Resolve-Path -LiteralPath $PendingChangelog).Path }
+}
+
+function Get-PendingReleaseNotes {
+    $tool = Get-ChangelogTool
+    if (-not $tool) { return $null }
+    $result = Invoke-Tool $tool.Node @($tool.Script, '--pending', $tool.Pending, '--notes')
+    if ($result.Code -ne 0) { return $null }
+    Write-Host 'Notas tomadas del registro de cambios pendiente.'
+    return $result.Output
+}
+
+function Publish-WebChangelog([string]$PublishedVersion) {
+    if ($SkipChangelog -or $UploadAssetOverride) { return }
+    try {
+        $tool = Get-ChangelogTool
+        if (-not $tool) { Write-Host "Registro de cambios: no se encontro $PendingChangelog, Node.js o play-rearview; la web no se actualizo."; return }
+        Write-Host 'Actualizando la pagina de Novedades y el feed del launcher...'
+        $pull = Invoke-Tool 'git' @('-C', $tool.Site, 'pull', '--ff-only')
+        if ($pull.Code -ne 0) { throw "git pull en play-rearview fallo: $($pull.Output)" }
+        $add = Invoke-Tool $tool.Node @($tool.Script, '--pending', $tool.Pending, '--version', $PublishedVersion)
+        if ($add.Code -ne 0) {
+            if ($add.Output -match 'No hay cambios pendientes') { Write-Host 'Registro de cambios vacio: la web no se modifico.'; return }
+            throw $add.Output
+        }
+        Write-Host $add.Output
+        foreach ($step in @(
+            @('-C', $tool.Site, 'add', 'changelog.json', 'patch-notes.json'),
+            @('-C', $tool.Site, 'commit', '-m', "Add game update $PublishedVersion to the changelog", '--', 'changelog.json', 'patch-notes.json')
+        )) {
+            $git = Invoke-Tool 'git' $step
+            if ($git.Code -ne 0) { throw "git fallo: $($git.Output)" }
+        }
+        $push = Invoke-Tool 'git' @('-C', $tool.Site, 'push')
+        if ($push.Code -ne 0) { throw "La version $PublishedVersion quedo guardada en play-rearview, pero el push fallo. Ejecuta git push en play-rearview. $($push.Output)" }
+        [void](Invoke-Tool $tool.Node @($tool.Script, '--pending', $tool.Pending, '--clear-only'))
+        Write-Host "WEB ACTUALIZADA: Rearview $PublishedVersion ya aparece en Novedades (GitHub Pages tarda 1-2 minutos)."
+    } catch {
+        Write-Host "AVISO: la build se publico, pero la pagina de Novedades no se actualizo: $($_.Exception.Message)"
+        Write-Host 'El registro pendiente se conserva; puedes repetir con: node play-rearview/tools/add-release.js --pending <archivo> --version <version>'
+    }
+}
+
 try {
     if ($ResumeDirectory) {
         $resume = (Resolve-Path -LiteralPath $ResumeDirectory).Path
@@ -217,6 +284,7 @@ try {
         [void](Invoke-Github @('release', 'edit', $tag, '--repo', $Repository, '--draft=false', '--latest'))
         Write-Host "PUBLICADO: https://github.com/$Repository/releases/tag/$tag"
         if ($hasFullArchive) { Save-BaseCache $archive }
+        Publish-WebChangelog $Version
         if (-not $UploadAssetOverride) { Show-PublicationNotification $Version }
         exit 0
     }
@@ -234,6 +302,7 @@ try {
     }
     $notes = $null
     if ($NotesFile) { $notes = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $NotesFile).Path) }
+    if ([string]::IsNullOrWhiteSpace($notes)) { $notes = Get-PendingReleaseNotes }
     $files = @(Get-ChildItem -LiteralPath $build -Recurse -Force)
     if (@($files | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { throw 'El build contiene enlaces simbolicos. Usa una carpeta con archivos reales.' }
     $previousVersion = $null
@@ -374,6 +443,7 @@ try {
         [void](Invoke-Github @('release', 'edit', $tag, '--repo', $Repository, '--draft=false', '--latest'))
         Write-Host "PUBLICADO: https://github.com/$Repository/releases/tag/$tag"
         if (-not $deltaPath -or $NewBase) { Save-BaseCache $archive }
+        Publish-WebChangelog $Version
         if (-not $UploadAssetOverride) { Show-PublicationNotification $Version }
     } else {
         Write-Host 'PREPARACION LOCAL: no se ha subido nada. Usa -Publish para publicar.'

@@ -36,7 +36,7 @@ Add-Label '2. Version (dejar vacio para incrementar automaticamente)' 78
 $versionBox = Add-Input '' 102
 Add-Label '3. Repositorio publico de builds en GitHub' 138
 $repoBox = Add-Input 'alejo-dev28/RearviewBuilds' 162
-Add-Label '4. Notas opcionales de la actualizacion' 198
+Add-Label '4. Notas (vacio = usar el registro de cambios de Rearview)' 198
 $notesBox = Add-Input '' 222
 $notesBox.Multiline = $true; $notesBox.ScrollBars = 'Vertical'
 $notesBox.Size = New-Object Drawing.Size(690,105)
